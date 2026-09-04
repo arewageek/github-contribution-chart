@@ -59,10 +59,18 @@ async function handleChart(url: URL, env: Env, ctx: ExecutionContext): Promise<R
   let maxAge = 7200; // ~2h for successful charts
 
   try {
-    const contrib = await fetchContributions(opts.username, env);
-    const points = toSeries(contrib.days, opts.interval);
+    const contrib = await fetchContributions(opts.username, opts.range, env);
+    
+    // Derive aggregation interval from range
+    let interval: import("./aggregate").Interval;
+    if (opts.range === "7d") interval = "day-short";
+    else if (opts.range === "1m") interval = "day";
+    else if (opts.range === "all") interval = "month";
+    else interval = "month"; // 1y default
+
+    const points = toSeries(contrib.days, interval);
     svg = renderChart(
-      { username: contrib.username, total: contrib.total, points },
+      { username: contrib.username, total: contrib.total, points, interval },
       opts,
     );
   } catch (err) {

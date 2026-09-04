@@ -7,6 +7,7 @@
  *    no auth needed. Each day cell (<td data-date id>) is paired 1:1 with a
  *    <tool-tip for=...> that carries the exact count.
  */
+import type { Range } from "./params";
 
 export interface DayCount {
   /** ISO date, YYYY-MM-DD. */
@@ -42,11 +43,20 @@ export function validateUsername(username: string): void {
   }
 }
 
-export async function fetchContributions(username: string, env: Env): Promise<Contributions> {
+export async function fetchContributions(username: string, range: Range, env: Env): Promise<Contributions> {
   validateUsername(username);
-  return env.GITHUB_TOKEN
-    ? fetchViaGraphQL(username, env.GITHUB_TOKEN)
-    : fetchViaScrape(username);
+  let contribs = env.GITHUB_TOKEN
+    ? await fetchViaGraphQL(username, range, env.GITHUB_TOKEN)
+    : await fetchViaScrape(username, range);
+
+  if (range === "1m" || range === "7d") {
+    const now = new Date();
+    now.setUTCDate(now.getUTCDate() - (range === "7d" ? 6 : 30));
+    const cutoff = now.toISOString().slice(0, 10);
+    contribs.days = contribs.days.filter((d) => d.date >= cutoff);
+    contribs.total = contribs.days.reduce((sum, d) => sum + d.count, 0);
+  }
+  return contribs;
 }
 
 /**
@@ -77,31 +87,65 @@ export function parseContributionsHtml(html: string): DayCount[] {
   for (const [id, date] of dateById) {
     days.push({ date, count: countById.get(id) ?? 0 });
   }
-  days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return days;
 }
 
-async function fetchViaScrape(username: string): Promise<Contributions> {
-  const url = `https://github.com/users/${encodeURIComponent(username)}/contributions`;
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      headers: {
-        "User-Agent": "github-contribution-chart (Cloudflare Worker)",
-        Accept: "text/html",
-        "X-Requested-With": "XMLHttpRequest",
-      },
-    });
-  } catch {
-    throw new ChartError("Couldn't reach GitHub — try again shortly", 502);
+async function fetchViaScrape(username: string, range: Range): Promise<Contributions> {
+  const headers = {
+    "User-Agent": "github-contribution-chart (Cloudflare Worker)",
+    Accept: "text/html",
+    "X-Requested-With": "XMLHttpRequest",
+  };
+  
+  let days: DayCount[] = [];
+
+  if (range === "all") {
+    const currentYear = new Date().getUTCFullYear();
+    const urls: string[] = [];
+    for (let y = 2008; y <= currentYear; y++) {
+      urls.push(`https://github.com/users/${encodeURIComponent(username)}/contributions?from=${y}-01-01&to=${y}-12-31`);
+    }
+    const results = await Promise.all(
+      urls.map((u) => fetch(u, { headers }).then((r) => (r.ok ? r.text() : "")))
+    );
+    let foundAny = false;
+    for (const h of results) {
+      if (h) {
+        const parsed = parseContributionsHtml(h);
+        if (parsed.length > 0) foundAny = true;
+        days.push(...parsed);
+      }
+    }
+    if (!foundAny) {
+      // Check if user exists by fetching main profile
+      const res = await fetch(`https://github.com/${username}`, { method: "HEAD" });
+      if (res.status === 404) throw new ChartError(`User "${username}" not found`, 404);
+      throw new ChartError(`No contribution data for "${username}"`, 404);
+    }
+    
+    // Deduplicate and sort
+    const unique = new Map<string, number>();
+    for (const d of days) unique.set(d.date, d.count);
+    days = Array.from(unique.entries()).map(([date, count]) => ({ date, count }));
+  } else {
+    const url = `https://github.com/users/${encodeURIComponent(username)}/contributions`;
+    let res: Response;
+    try {
+      res = await fetch(url, { headers });
+    } catch {
+      throw new ChartError("Couldn't reach GitHub — try again shortly", 502);
+    }
+
+    if (res.status === 404) throw new ChartError(`User "${username}" not found`, 404);
+    if (res.status === 429) throw new ChartError("Rate limited by GitHub — try again later", 429);
+    if (!res.ok) throw new ChartError("GitHub returned an error", 502);
+
+    const html = await res.text();
+    days = parseContributionsHtml(html);
   }
 
-  if (res.status === 404) throw new ChartError(`User "${username}" not found`, 404);
-  if (res.status === 429) throw new ChartError("Rate limited by GitHub — try again later", 429);
-  if (!res.ok) throw new ChartError("GitHub returned an error", 502);
+  days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
-  const html = await res.text();
-  const days = parseContributionsHtml(html);
   if (days.length === 0) {
     throw new ChartError(`No contribution data for "${username}"`, 404);
   }
@@ -117,6 +161,7 @@ interface GqlResponse {
   data?: {
     user?: {
       contributionsCollection?: {
+        contributionYears?: number[];
         contributionCalendar?: {
           totalContributions: number;
           weeks: { contributionDays: GqlDay[] }[];
@@ -127,10 +172,35 @@ interface GqlResponse {
   errors?: { message: string; type?: string }[];
 }
 
-async function fetchViaGraphQL(username: string, token: string): Promise<Contributions> {
-  const query =
-    "query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}";
+async function fetchViaGraphQL(username: string, range: Range, token: string): Promise<Contributions> {
+  if (range === "all") {
+    // 1. Get all active years
+    const queryYears = `query($login:String!){user(login:$login){contributionsCollection{contributionYears}}}`;
+    const yearsRes = await graphqlReq(queryYears, { login: username }, token);
+    const years = yearsRes.data?.user?.contributionsCollection?.contributionYears;
+    if (!years) throw new ChartError(`User "${username}" not found`, 404);
 
+    // 2. Fetch all years concurrently
+    const promises = years.map((y) => fetchGraphQLYear(username, token, `${y}-01-01T00:00:00Z`, `${y}-12-31T23:59:59Z`));
+    const results = await Promise.all(promises);
+    
+    const allDays = results.flatMap((r) => r.days);
+    
+    // Deduplicate (overlapping dates if any)
+    const unique = new Map<string, number>();
+    for (const d of allDays) unique.set(d.date, d.count);
+    const days = Array.from(unique.entries()).map(([date, count]) => ({ date, count }));
+    days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    
+    const total = days.reduce((sum, d) => sum + d.count, 0);
+    return { username, days, total };
+  }
+
+  // Default: last 1 year
+  return fetchGraphQLYear(username, token);
+}
+
+async function graphqlReq(query: string, variables: any, token: string): Promise<GqlResponse> {
   let res: Response;
   try {
     res = await fetch("https://api.github.com/graphql", {
@@ -140,7 +210,7 @@ async function fetchViaGraphQL(username: string, token: string): Promise<Contrib
         "Content-Type": "application/json",
         "User-Agent": "github-contribution-chart (Cloudflare Worker)",
       },
-      body: JSON.stringify({ query, variables: { login: username } }),
+      body: JSON.stringify({ query, variables }),
     });
   } catch {
     throw new ChartError("Couldn't reach the GitHub API", 502);
@@ -153,11 +223,19 @@ async function fetchViaGraphQL(username: string, token: string): Promise<Contrib
   if (json.errors?.length) {
     const notFound = json.errors.some((e) => e.type === "NOT_FOUND");
     throw new ChartError(
-      notFound ? `User "${username}" not found` : (json.errors[0]?.message ?? "GitHub API error"),
+      notFound ? `User "${variables.login}" not found` : (json.errors[0]?.message ?? "GitHub API error"),
       notFound ? 404 : 502,
     );
   }
+  return json;
+}
 
+async function fetchGraphQLYear(username: string, token: string, from?: string, to?: string): Promise<Contributions> {
+  const args = from && to ? `(from: "${from}", to: "${to}")` : "";
+  const query = `query($login:String!){user(login:$login){contributionsCollection${args}{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}`;
+  
+  const json = await graphqlReq(query, { login: username }, token);
+  
   const cal = json.data?.user?.contributionsCollection?.contributionCalendar;
   if (!cal) throw new ChartError(`User "${username}" not found`, 404);
 

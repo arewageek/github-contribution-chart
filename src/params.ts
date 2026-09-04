@@ -2,12 +2,13 @@
  * Parse and validate the query-string into a fully-resolved ChartOptions object.
  * This is the public "customization API" surface documented in the README.
  */
-import type { Interval } from "./aggregate";
 import { resolveTheme, type Theme } from "./themes";
+
+export type Range = "7d" | "1m" | "1y" | "all";
 
 export interface ChartOptions {
   username: string;
-  interval: Interval;
+  range: Range;
   theme: Theme;
   width: number;
   height: number;
@@ -41,19 +42,22 @@ function parseNum(raw: string | null, fallback: number, min: number, max: number
   return Math.min(max, Math.max(min, n));
 }
 
-function parseInterval(raw: string | null): Interval {
+function parseRange(raw: string | null): Range {
   switch ((raw ?? "").trim().toLowerCase()) {
-    case "day":
-    case "daily":
-      return "day";
+    case "7d":
     case "week":
-    case "weekly":
-      return "week";
+      return "7d";
+    case "1m":
     case "month":
-    case "monthly":
-      return "month";
+      return "1m";
+    case "all":
+    case "all_time":
+    case "all-time":
+      return "all";
+    case "1y":
+    case "year":
     default:
-      return "month"; // default look: minimal monthly
+      return "1y";
   }
 }
 
@@ -63,10 +67,10 @@ export function parseParams(params: URLSearchParams): ChartOptions {
 
   return {
     username,
-    interval: parseInterval(params.get("interval")),
+    range: parseRange(params.get("range") ?? params.get("interval")), // fallback to interval param if used
     theme: resolveTheme(params),
-    width: Math.round(parseNum(params.get("width"), 495, 200, 1000)),
-    height: Math.round(parseNum(params.get("height"), 195, 120, 600)),
+    width: Math.round(parseNum(params.get("width"), 800, 200, 1000)),
+    height: Math.round(parseNum(params.get("height"), 240, 120, 600)),
     radius: parseNum(params.get("radius") ?? params.get("border_radius"), 10, 0, 40),
     lineWidth: parseNum(params.get("line_width"), 2.2, 0.5, 8),
     area: parseBool(params.get("area"), true),

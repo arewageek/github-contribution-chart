@@ -4,7 +4,7 @@
  * entrance animations (which work through GitHub's <img> proxy; no JS).
  */
 import type { ChartOptions } from "./params";
-import { type SeriesPoint, monthLabel } from "./aggregate";
+import { type SeriesPoint, formatLabel } from "./aggregate";
 import type { Background, Theme } from "./themes";
 import {
   approxPathLength,
@@ -20,6 +20,7 @@ export interface ChartData {
   username: string;
   total: number;
   points: SeriesPoint[];
+  interval: import("./aggregate").Interval;
 }
 
 const FONT =
@@ -79,7 +80,7 @@ export function renderChart(data: ChartData, opts: ChartOptions): string {
   const plotLeft = gutter + 2;
   const plotRight = W - gutter - 2;
   const plotTop = opts.hideTitle ? 22 : 62;
-  const axisH = 20;
+  const axisH = 35; // increased to leave room for the star link below
   const plotBottom = Math.max(plotTop + 20, H - axisH);
   const plotW = Math.max(1, plotRight - plotLeft);
   const plotH = Math.max(1, plotBottom - plotTop);
@@ -114,21 +115,25 @@ export function renderChart(data: ChartData, opts: ChartOptions): string {
       .join("");
   }
 
-  // X-axis month labels: one at each month change, thinned so they never crowd.
+  // X-axis labels: thin out labels that are too close.
   const ticks: string[] = [];
-  let lastMonthKey = "";
+  let lastKey = "";
   let lastShownX = -Infinity;
-  const minGap = 26;
+  const minGap = opts.range === "all" ? 26 : opts.range === "1y" ? 26 : 14;
   points.forEach((p, i) => {
-    const key = p.date.slice(0, 7);
-    if (key === lastMonthKey) return;
-    lastMonthKey = key;
+    // For 1y (interval=month), points are already months. For all (interval=month), we format to year.
+    // By using the actual formatted label as the key, we never print "2018 2018" next to each other.
+    const labelText = formatLabel(p.date, data.interval, opts.range);
+    if (!labelText) return;
+    const key = labelText;
+    if (key === lastKey) return;
+    lastKey = key;
     const x = pts[i]!.x;
     if (x - lastShownX < minGap) return;
     lastShownX = x;
     const cx = clamp(x, plotLeft + 8, plotRight - 8);
     ticks.push(
-      `<text x="${round(cx)}" y="${H - 6}" fill="${theme.text}" font-size="9" text-anchor="middle" opacity="0.85">${monthLabel(p.date)}</text>`,
+      `<text x="${round(cx)}" y="${H - 21}" fill="${theme.text}" font-size="9" text-anchor="middle" opacity="0.85">${labelText}</text>`,
     );
   });
 
@@ -150,10 +155,11 @@ export function renderChart(data: ChartData, opts: ChartOptions): string {
   let titleBlock = "";
   if (!opts.hideTitle) {
     const title = escapeXml(opts.customTitle ?? `@${data.username}`);
+    const rangeText = opts.range === "7d" ? "in the last 7 days" : opts.range === "1m" ? "in the last month" : opts.range === "all" ? "all time" : "in the last year";
     titleBlock =
       `<text x="${plotLeft}" y="30" fill="${theme.title}" font-size="15" font-weight="600">${title}</text>` +
       `<text x="${plotLeft}" y="49" fill="${theme.text}" font-size="12">` +
-      `<tspan fill="${theme.line}" font-weight="600">${fmtInt(data.total)}</tspan> contributions in the last year</text>`;
+      `<tspan fill="${theme.line}" font-weight="600">${fmtInt(data.total)}</tspan> contributions ${rangeText}</text>`;
   }
 
   const areaGrad = opts.area
@@ -173,8 +179,9 @@ export function renderChart(data: ChartData, opts: ChartOptions): string {
       `</style>`
     : "";
 
+  const ariaRange = opts.range === "7d" ? "in the last 7 days" : opts.range === "1m" ? "in the last month" : opts.range === "all" ? "all time" : "in the last year";
   const aria = escapeXml(
-    `${opts.customTitle ?? "@" + data.username}: ${fmtInt(data.total)} GitHub contributions in the last year`,
+    `${opts.customTitle ?? "@" + data.username}: ${fmtInt(data.total)} GitHub contributions ${ariaRange}`,
   );
 
   return (
@@ -193,6 +200,8 @@ export function renderChart(data: ChartData, opts: ChartOptions): string {
     dot +
     ticks.join("") +
     titleBlock +
+    `<a href="https://github.com/arewageek/github-contribution-chart" target="_blank" style="text-decoration:none;">` +
+    `<text x="${plotRight}" y="${H - 6}" fill="${theme.text}" font-size="10" text-anchor="end" opacity="0.45">★ Star on GitHub</text></a>` +
     `</svg>`
   );
 }

@@ -5,7 +5,7 @@
  */
 import type { DayCount } from "./github";
 
-export type Interval = "day" | "week" | "month";
+export type Interval = "day" | "day-short" | "week" | "month" | "year";
 
 export interface SeriesPoint {
   /** ISO date of the bucket start (YYYY-MM-DD). */
@@ -18,6 +18,8 @@ const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function ymd(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -34,16 +36,20 @@ function monthStart(dateStr: string): string {
   return dateStr.slice(0, 7) + "-01";
 }
 
+function yearStart(dateStr: string): string {
+  return dateStr.slice(0, 4) + "-01-01";
+}
+
 export function toSeries(days: DayCount[], interval: Interval): SeriesPoint[] {
   const sorted = [...days].sort((a, b) =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
   );
 
-  if (interval === "day") {
+  if (interval === "day" || interval === "day-short") {
     return sorted.map((d) => ({ date: d.date, value: d.count }));
   }
 
-  const keyFn = interval === "week" ? weekStart : monthStart;
+  const keyFn = interval === "year" ? yearStart : interval === "week" ? weekStart : monthStart;
   // Map preserves insertion order; sorted input + monotonic key => chronological.
   const buckets = new Map<string, number>();
   for (const d of sorted) {
@@ -53,8 +59,21 @@ export function toSeries(days: DayCount[], interval: Interval): SeriesPoint[] {
   return [...buckets.entries()].map(([date, value]) => ({ date, value }));
 }
 
-/** Short month name for an ISO date, e.g. "2025-03-14" -> "Mar". */
-export function monthLabel(dateStr: string): string {
+/** Short label for an ISO date, depending on interval. */
+export function formatLabel(dateStr: string, interval: Interval, range?: string): string {
+  if (range === "all") {
+    // Only label the year for all-time
+    return dateStr.slice(0, 4);
+  }
+  if (interval === "year") return dateStr.slice(0, 4);
+  if (interval === "day-short") {
+    const d = new Date(dateStr + "T00:00:00Z");
+    return DAYS[d.getUTCDay()] ?? "";
+  }
+  if (interval === "day") {
+    // Return just the day number without leading zero
+    return Number(dateStr.slice(8, 10)).toString(); 
+  }
   const idx = Number(dateStr.slice(5, 7)) - 1;
   return MONTHS[idx] ?? "";
 }

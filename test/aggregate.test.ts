@@ -33,6 +33,12 @@ describe("toSeries", () => {
     ]);
   });
 
+  it("year: sums per calendar year", () => {
+    expect(toSeries(days, "year")).toEqual([
+      { date: "2025-01-01", value: 11 },
+    ]);
+  });
+
   it("handles empty input and sorts unsorted input", () => {
     expect(toSeries([], "month")).toEqual([]);
     expect(

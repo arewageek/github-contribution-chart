@@ -92,7 +92,7 @@ export function renderLanding(origin: string): string {
       <h2>Customize</h2>
       <div class="field">
         <label for="username">GitHub username</label>
-        <input type="text" id="username" value="torvalds" autocomplete="off" spellcheck="false"/>
+        <input type="text" id="username" value="arewageek" autocomplete="off" spellcheck="false"/>
       </div>
       <div class="field row">
         <div>
@@ -100,11 +100,12 @@ export function renderLanding(origin: string): string {
           <select id="theme">${themeOptions}</select>
         </div>
         <div>
-          <label for="interval">Interval</label>
-          <select id="interval">
-            <option value="month" selected>month</option>
-            <option value="week">week</option>
-            <option value="day">day</option>
+          <label for="range">Time range</label>
+          <select id="range">
+            <option value="7d">Last 7 days</option>
+            <option value="1m">Last 1 month</option>
+            <option value="1y" selected>Last 1 year</option>
+            <option value="all">All time</option>
           </select>
         </div>
       </div>
@@ -132,8 +133,8 @@ export function renderLanding(origin: string): string {
       <details>
         <summary>Advanced sizing</summary>
         <div class="row" style="margin-top:10px">
-          <div><label for="width">Width</label><input type="number" id="width" value="495" min="200" max="1000"/></div>
-          <div><label for="height">Height</label><input type="number" id="height" value="195" min="120" max="600"/></div>
+          <div><label for="width">Width</label><input type="number" id="width" value="800" min="200" max="1000"/></div>
+          <div><label for="height">Height</label><input type="number" id="height" value="240" min="120" max="600"/></div>
         </div>
         <div class="row" style="margin-top:10px">
           <div><label for="radius">Corner radius</label><input type="number" id="radius" value="10" min="0" max="40"/></div>
@@ -158,9 +159,14 @@ export function renderLanding(origin: string): string {
   </div>
 
   <footer>
-    Data comes from GitHub's public contributions — no login required.
-    Set a <code>GITHUB_TOKEN</code> secret for higher rate limits.<br/>
-    Endpoint: <code>${origin}/api/chart?username=USERNAME</code>
+    <div style="margin-bottom: 12px;">
+      Data comes from GitHub's public contributions — no login required.<br/>
+      Endpoint: <code>https://gitchart.arewa.live/api/chart?username=USERNAME</code>
+    </div>
+    <a href="https://github.com/arewageek/github-contribution-chart" target="_blank" style="text-decoration: none; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; font-weight: 500;">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25z"></path></svg>
+      Star on GitHub
+    </a>
   </footer>
 </div>
 
@@ -169,11 +175,11 @@ var ORIGIN = ${JSON.stringify(origin)};
 function $(id){return document.getElementById(id);}
 function numParam(p,id,def){var v=parseFloat($(id).value);if(!isNaN(v)&&v!==def)p.set(id,String(v));}
 function build(){
-  var u=($('username').value||'').trim()||'octocat';
+  var u=($('username').value||'').trim()||'arewageek';
   var p=new URLSearchParams();
   p.set('username',u);
   var theme=$('theme').value; if(theme&&theme!=='light')p.set('theme',theme);
-  var interval=$('interval').value; if(interval!=='month')p.set('interval',interval);
+  var range=$('range').value; if(range!=='1y')p.set('range',range);
   if($('line_on').checked)p.set('color',$('line_color').value.replace('#',''));
   if($('bg_on').checked)p.set('bg_color',$('bg_color').value.replace('#',''));
   if(!$('area').checked)p.set('area','false');
@@ -181,7 +187,7 @@ function build(){
   if(!$('smooth').checked)p.set('smooth','false');
   if(!$('animations').checked)p.set('animations','false');
   if($('hide_border').checked)p.set('hide_border','true');
-  numParam(p,'width',495);numParam(p,'height',195);numParam(p,'radius',10);numParam(p,'line_width',2.2);
+  numParam(p,'width',800);numParam(p,'height',240);numParam(p,'radius',10);numParam(p,'line_width',2.2);
   var url=ORIGIN+'/api/chart?'+p.toString();
   $('preview').src=url;
   $('out-url').value=url;
