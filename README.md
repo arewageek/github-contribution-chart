@@ -2,6 +2,12 @@
 
 A tiny Cloudflare Worker that generates an SVG line chart of a GitHub user's contribution activity. Perfect for embedding in a profile README.
 
+<p align="center">
+  <a href="https://github.com/arewageek/github-contribution-chart">
+    <img src="https://gitchart.arewa.live/api/chart?username=arewageek" alt="ArewaGeek GitHub Contributions" />
+  </a>
+</p>
+
 **[Customize your chart visually using the web interface!](https://gitchart.arewa.live)**
 
 ## Usage
