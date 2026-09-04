@@ -70,7 +70,7 @@ export function parseParams(params: URLSearchParams): ChartOptions {
     range: parseRange(params.get("range") ?? params.get("interval")), // fallback to interval param if used
     theme: resolveTheme(params),
     width: Math.round(parseNum(params.get("width"), 800, 200, 1000)),
-    height: Math.round(parseNum(params.get("height"), 240, 120, 600)),
+    height: Math.round(parseNum(params.get("height"), 320, 120, 600)),
     radius: parseNum(params.get("radius") ?? params.get("border_radius"), 10, 0, 40),
     lineWidth: parseNum(params.get("line_width"), 2.2, 0.5, 8),
     area: parseBool(params.get("area"), true),

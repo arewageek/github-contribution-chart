@@ -70,7 +70,13 @@ async function handleChart(url: URL, env: Env, ctx: ExecutionContext): Promise<R
 
     const points = toSeries(contrib.days, interval);
     svg = renderChart(
-      { username: contrib.username, total: contrib.total, points, interval },
+      {
+        username: contrib.username,
+        total: contrib.total,
+        currentStreak: contrib.currentStreak,
+        points,
+        interval,
+      },
       opts,
     );
   } catch (err) {

@@ -9,7 +9,7 @@ A tiny Cloudflare Worker that generates an SVG line chart of a GitHub user's con
 To use this, simply add the following image tag to your markdown file (e.g., your GitHub Profile README):
 
 ```markdown
-![Contributions](https://gitchart.arewa.live/api/chart?username=arewageek)
+[![Contributions](https://gitchart.arewa.live/api/chart?username=arewageek)](https://github.com/arewageek/github-contribution-chart)
 ```
 
 ### Customization
@@ -22,7 +22,7 @@ You can customize the chart by appending query parameters to the URL (or use the
 
 Example:
 ```markdown
-![Contributions](https://gitchart.arewa.live/api/chart?username=arewageek&theme=dark&range=all)
+[![Contributions](https://gitchart.arewa.live/api/chart?username=arewageek&theme=dark&range=all)](https://github.com/arewageek/github-contribution-chart)
 ```
 
 ## Local Development & Deployment

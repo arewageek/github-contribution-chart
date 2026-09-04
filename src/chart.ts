@@ -19,6 +19,7 @@ import {
 export interface ChartData {
   username: string;
   total: number;
+  currentStreak: number;
   points: SeriesPoint[];
   interval: import("./aggregate").Interval;
 }
@@ -159,7 +160,9 @@ export function renderChart(data: ChartData, opts: ChartOptions): string {
     titleBlock =
       `<text x="${plotLeft}" y="30" fill="${theme.title}" font-size="15" font-weight="600">${title}</text>` +
       `<text x="${plotLeft}" y="49" fill="${theme.text}" font-size="12">` +
-      `<tspan fill="${theme.line}" font-weight="600">${fmtInt(data.total)}</tspan> contributions ${rangeText}</text>`;
+      `<tspan fill="${theme.line}" font-weight="600">${fmtInt(data.total)}</tspan> contributions ${rangeText}</text>` +
+      `<text x="${plotRight}" y="49" fill="${theme.text}" font-size="12" text-anchor="end">Current streak: ` +
+      `<tspan fill="${theme.line}" font-weight="600">${fmtInt(data.currentStreak)}</tspan> days</text>`;
   }
 
   const areaGrad = opts.area

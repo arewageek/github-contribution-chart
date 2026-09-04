@@ -19,6 +19,7 @@ export interface Contributions {
   username: string;
   days: DayCount[];
   total: number;
+  currentStreak: number;
 }
 
 /** Error carrying a user-facing message + HTTP status; rendered as an SVG card. */
@@ -43,11 +44,33 @@ export function validateUsername(username: string): void {
   }
 }
 
+function calcStreak(days: DayCount[]): number {
+  if (days.length === 0) return 0;
+  const sorted = [...days].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  
+  let streak = 0;
+  let i = sorted.length - 1;
+
+  // If today has 0, the streak might still be active from yesterday
+  if (i >= 0 && sorted[i]!.count === 0) {
+    i--;
+  }
+  
+  while (i >= 0 && sorted[i]!.count > 0) {
+    streak++;
+    i--;
+  }
+  
+  return streak;
+}
+
 export async function fetchContributions(username: string, range: Range, env: Env): Promise<Contributions> {
   validateUsername(username);
   let contribs = env.GITHUB_TOKEN
     ? await fetchViaGraphQL(username, range, env.GITHUB_TOKEN)
     : await fetchViaScrape(username, range);
+
+  contribs.currentStreak = calcStreak(contribs.days);
 
   if (range === "1m" || range === "7d") {
     const now = new Date();
@@ -150,7 +173,7 @@ async function fetchViaScrape(username: string, range: Range): Promise<Contribut
     throw new ChartError(`No contribution data for "${username}"`, 404);
   }
   const total = days.reduce((sum, d) => sum + d.count, 0);
-  return { username, days, total };
+  return { username, days, total, currentStreak: 0 };
 }
 
 interface GqlDay {
@@ -193,7 +216,7 @@ async function fetchViaGraphQL(username: string, range: Range, token: string): P
     days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     
     const total = days.reduce((sum, d) => sum + d.count, 0);
-    return { username, days, total };
+    return { username, days, total, currentStreak: 0 };
   }
 
   // Default: last 1 year
@@ -245,5 +268,5 @@ async function fetchGraphQLYear(username: string, token: string, from?: string, 
       days.push({ date: d.date, count: d.contributionCount });
     }
   }
-  return { username, days, total: cal.totalContributions };
+  return { username, days, total: cal.totalContributions, currentStreak: 0 };
 }

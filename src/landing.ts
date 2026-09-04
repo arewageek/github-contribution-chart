@@ -134,7 +134,7 @@ export function renderLanding(origin: string): string {
         <summary>Advanced sizing</summary>
         <div class="row" style="margin-top:10px">
           <div><label for="width">Width</label><input type="number" id="width" value="800" min="200" max="1000"/></div>
-          <div><label for="height">Height</label><input type="number" id="height" value="240" min="120" max="600"/></div>
+          <div><label for="height">Height</label><input type="number" id="height" value="320" min="120" max="600"/></div>
         </div>
         <div class="row" style="margin-top:10px">
           <div><label for="radius">Corner radius</label><input type="number" id="radius" value="10" min="0" max="40"/></div>
@@ -187,11 +187,11 @@ function build(){
   if(!$('smooth').checked)p.set('smooth','false');
   if(!$('animations').checked)p.set('animations','false');
   if($('hide_border').checked)p.set('hide_border','true');
-  numParam(p,'width',800);numParam(p,'height',240);numParam(p,'radius',10);numParam(p,'line_width',2.2);
+  numParam(p,'width',800);numParam(p,'height',320);numParam(p,'radius',10);numParam(p,'line_width',2.2);
   var url=ORIGIN+'/api/chart?'+p.toString();
   $('preview').src=url;
   $('out-url').value=url;
-  $('out-md').value='!['+u+" GitHub activity]("+url+')';
+  $('out-md').value='[![GitHub activity]('+url+')](https://github.com/arewageek/github-contribution-chart)';
 }
 function copy(id,btn){
   var v=$(id).value;
