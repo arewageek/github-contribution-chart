@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "github-contribution-chart",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-04",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}

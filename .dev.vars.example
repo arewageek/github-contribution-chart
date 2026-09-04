@@ -1,0 +1,11 @@
+# Optional local overrides for `wrangler dev`. Copy this file to `.dev.vars`
+# (which is gitignored) to use it locally.
+#
+# A GitHub token is NOT required: without it the Worker reads GitHub's public
+# contributions page. Provide one only to raise rate limits — the service then
+# uses GitHub's official GraphQL API (5000 req/hr). No token scopes are needed
+# for public contribution data.
+#
+# In production, set it as a secret instead of committing it:
+#   npx wrangler secret put GITHUB_TOKEN
+GITHUB_TOKEN=

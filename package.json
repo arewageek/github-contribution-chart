@@ -1,0 +1,22 @@
+{
+  "name": "github-contribution-chart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Embeddable SVG line chart of a GitHub user's contribution activity, for profile READMEs.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "start": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5",
+    "typescript": "^5",
+    "vitest": "^3",
+    "wrangler": "^4"
+  }
+}
