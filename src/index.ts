@@ -57,7 +57,7 @@ export default {
       case "/api/chart":
         return handleChart(url, env, ctx);
       case "/api/recap":
-        return handleRecap(url, env, ctx);
+        return handleRecap(url, env);
       case "/api/avatar":
         return handleAvatar(url, ctx);
       default:
@@ -66,20 +66,14 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-async function handleRecap(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function handleRecap(url: URL, env: Env): Promise<Response> {
   const username = (url.searchParams.get("username") ?? url.searchParams.get("u") ?? "").trim();
   const rawYear = url.searchParams.get("year");
   const defaultYear = new Date().getUTCFullYear();
   const year = rawYear ? Number(rawYear) : defaultYear;
 
-  const cache = caches.default;
-  const cacheKey = new Request(url.toString(), { method: "GET" });
-  const hit = await cache.match(cacheKey);
-  if (hit) return hit;
-
   let body: string;
   let status = 200;
-  let maxAge = 7200;
 
   try {
     const data = await fetchRecap(username, year, url.origin, env);
@@ -88,23 +82,17 @@ async function handleRecap(url: URL, env: Env, ctx: ExecutionContext): Promise<R
     const ce =
       err instanceof ChartError ? err : new ChartError("Something went wrong", 500);
     status = ce.status;
-    maxAge = ce.status === 404 ? 600 : 60;
     body = JSON.stringify({ error: ce.userMessage, status: ce.status });
   }
 
-  const response = new Response(body, {
+  return new Response(body, {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": `public, max-age=${maxAge}, s-maxage=${maxAge}`,
+      "Cache-Control": "no-store",
       ...CORS_HEADERS,
     },
   });
-
-  if (status === 200 || status === 404) {
-    ctx.waitUntil(cache.put(cacheKey, response.clone()));
-  }
-  return response;
 }
 
 async function handleAvatar(url: URL, ctx: ExecutionContext): Promise<Response> {
